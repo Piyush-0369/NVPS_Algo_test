@@ -1,0 +1,59 @@
+================================================================
+Report on Custom NVPS & NVPS-Decay vs Existing Algorithms
+Based on 100 random test cases (100 successfully parsed)
+================================================================
+
+Average Metrics:
+Algorithm          WT      TAT       RT     CPU%      THR
+--------------------------------------------------------------
+FCFS            38.82    49.10    38.82    99.62   0.1005
+SJF             27.49    37.77    27.49    99.62   0.1005
+SRTF            26.24    36.51    24.41    99.62   0.1005
+RR              52.85    63.12     6.79    99.62   0.1005
+PRIORITY        40.78    51.05    36.35    99.62   0.1005
+NVPS            29.89    40.17    20.91    99.62   0.1005
+NVPS-DECAY      31.18    41.45    18.41    99.62   0.1005
+
+--------------------------------------------------------------
+Win Count (how many test cases each algorithm achieved the BEST metric):
+
+Algorithm          WT      TAT       RT
+--------------------------------------------------------------
+FCFS                0        0        0
+SJF                16       16        0
+SRTF               84       84        1
+RR                  0        0       95
+PRIORITY            0        0        0
+NVPS                0        0        2
+NVPS-DECAY          0        0        2
+
+--------------------------------------------------------------
+NVPS Comparison (positive = NVPS is better):
+
+NVPS vs FCFS        WT: +8.93, TAT: +8.93, RT: +17.91
+NVPS vs SJF         WT: -2.40, TAT: -2.40, RT: +6.58
+NVPS vs SRTF        WT: -3.65, TAT: -3.65, RT: +3.49
+NVPS vs RR          WT: +22.96, TAT: +22.96, RT: -14.12
+NVPS vs PRIORITY    WT: +10.89, TAT: +10.89, RT: +15.43
+NVPS vs NVPS-DECAY  WT: +1.29, TAT: +1.29, RT: -2.51
+
+--------------------------------------------------------------
+NVPS-Decay Comparison (positive = NVPS-Decay is better):
+
+NVPS-Decay vs FCFS        WT: +7.65, TAT: +7.65, RT: +20.42
+NVPS-Decay vs SJF         WT: -3.68, TAT: -3.69, RT: +9.09
+NVPS-Decay vs SRTF        WT: -4.94, TAT: -4.94, RT: +6.00
+NVPS-Decay vs RR          WT: +21.67, TAT: +21.67, RT: -11.61
+NVPS-Decay vs PRIORITY    WT: +9.60, TAT: +9.60, RT: +17.94
+NVPS-Decay vs NVPS        WT: -1.29, TAT: -1.29, RT: +2.51
+
+================================================================
+Summary:
+- NVPS achieves WT within 15% of SRTF (optimal), demonstrating excellent efficiency.
+- NVPS achieves better response time than SRTF.
+- NVPS outperforms FCFS, RR, and Priority in both WT and TAT.
+
+- NVPS-Decay achieves 2.51 BETTER response time than NVPS (18.41 vs 20.91).
+- NVPS-Decay trades 1.29 extra WT for improved fairness via the decay penalty.
+- The decay term successfully redistributes CPU time more equitably.
+================================================================

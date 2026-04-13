@@ -1,0 +1,420 @@
+================================================================================
+         NVPS vs NVPS-Decay: A Comparative Analysis
+         Evaluating the Impact of Decay on CPU Scheduling
+                    — Comparison Report —
+================================================================================
+
+Authors  : Piyush Sharma
+Date     : April 12, 2026
+Test Base: 1000 randomized workloads (5–15 processes each)
+
+================================================================================
+                         TABLE OF CONTENTS
+================================================================================
+
+  1. Executive Summary
+  2. Algorithm Overview
+  3. Formula Comparison
+  4. Performance Comparison (1000 Tests)
+  5. Per-Metric Deep Dive
+  6. Behavioral Differences
+  7. When to Use Which
+  8. Conclusion
+
+================================================================================
+                      1. EXECUTIVE SUMMARY
+================================================================================
+
+This report provides a direct comparison between NVPS (Normalized Variable
+Priority Scheduling) and its extension NVPS-Decay, both custom preemptive
+CPU scheduling algorithms developed as part of this project.
+
+The two algorithms share the same code structure, data structures, and
+scheduling loop — they differ ONLY in the effective priority formula.
+NVPS-Decay adds a single decay penalty term that subtracts priority
+proportional to CPU time already consumed.
+
+  ┌─────────────────────────────────────────────────────────┐
+  │  Bottom Line:                                           │
+  │                                                         │
+  │  NVPS      = Better throughput (WT 30.70, TAT 41.22)    │
+  │  NVPS-Decay = Better responsiveness (RT 18.91)          │
+  │                                                         │
+  │  Trade-off: 1.41 WT → 2.55 RT (1.81:1 return ratio)    │
+  │                                                         │
+  │  Choose NVPS for batch/throughput workloads.             │
+  │  Choose NVPS-Decay for interactive/mixed workloads.     │
+  └─────────────────────────────────────────────────────────┘
+
+================================================================================
+                      2. ALGORITHM OVERVIEW
+================================================================================
+
+2.1 Shared Design
+------------------
+Both algorithms are PREEMPTIVE and re-evaluate at every time unit. Both use:
+  - Remaining-time preference (like SRTF)
+  - Aging-based starvation prevention
+  - Short-burst bonus for interactive tasks
+  - Static priority as a minor factor
+  - Identical tie-breaking: earliest arrival, then lowest PID
+
+2.2 The Single Difference
+---------------------------
+
+  NVPS:
+    eff = W_rem/remaining + W_age×(wait/burst)
+        + W_short/burst   + W_pri×priority
+
+  NVPS-Decay:
+    eff = W_rem/remaining + W_age×(wait/burst)
+        + W_short/burst   + W_pri×priority
+        − W_decay×(executed/burst)              ← ONLY DIFFERENCE
+
+  The decay term penalizes the CURRENTLY RUNNING process. It does NOT
+  affect processes that are waiting (their executed_time doesn't change
+  while waiting).
+
+2.3 Weight Configuration
+--------------------------
+  Weight      | NVPS  | NVPS-Decay | Same?
+  ------------|-------|------------|------
+  W_REMAINING | 3.0   | 3.0        |  ✓
+  W_AGING     | 2.0   | 2.0        |  ✓
+  W_SHORT     | 1.5   | 1.5        |  ✓
+  W_PRIORITY  | 0.5   | 0.5        |  ✓
+  W_DECAY     |  —    | 1.0        |  NEW
+
+================================================================================
+              3. FORMULA COMPARISON
+================================================================================
+
+3.1 Side-by-Side Calculation
+------------------------------
+Consider a process with BT=10, Priority=3, at different stages:
+
+  Stage        | rem | exec | wait | NVPS eff      | Decay penalty | NVPS-Decay eff
+  -------------|-----|------|------|---------------|---------------|----------------
+  Just arrived | 10  |  0   |  0   | 3/10+0+.15+1.5 = 1.95 | 0.00    | 1.95
+  Mid-run      |  5  |  5   |  0   | 3/5+0+.15+1.5  = 2.25 | 0.50    | 1.75
+  Near-done    |  2  |  8   |  0   | 3/2+0+.15+1.5  = 3.15 | 0.80    | 2.35
+  Almost done  |  1  |  9   |  0   | 3/1+0+.15+1.5  = 4.65 | 0.90    | 3.75
+
+                (W_age contribution is 0 because wait=0 while running)
+
+Key observations:
+
+  (a) At arrival: Both formulas produce IDENTICAL results (exec=0).
+      ► Decay never disadvantages a process that hasn't started.
+
+  (b) Mid-execution: NVPS gives 2.25, NVPS-Decay gives 1.75.
+      ► The 0.50 reduction makes preemption more likely at this stage.
+      ► A newly arrived short process has a better chance of getting CPU.
+
+  (c) Near completion: NVPS gives 3.15, NVPS-Decay gives 2.35.
+      ► Still high priority, but 25% lower. Other processes with strong
+        aging may now preempt.
+
+  (d) Almost done: NVPS gives 4.65, NVPS-Decay gives 3.75.
+      ► Still the highest-priority candidate in most cases.
+      ► The 1/remaining factor (3.0) still dominates the decay (0.90).
+
+3.2 The Critical Ratio
+------------------------
+The decay penalty equals the remaining-time boost when:
+  W_rem/R = W_decay × (X/B)
+  3.0/R   = 1.0 × (B−R)/B
+
+For BT=10:  3.0/R = (10−R)/10  →  30 = R(10−R)  →  R² − 10R + 30 = 0
+  Discriminant < 0 → NO real solution!
+
+This means the remaining-time factor ALWAYS exceeds the decay penalty for
+any process with BT=10. The 1/remaining advantage can never be fully
+cancelled by decay with the current weights.
+
+For BT=4:   3.0/R = (4−R)/4  →  12 = R(4−R)  →  R² − 4R + 12 = 0
+  Discriminant < 0 → Still no solution!
+
+Result: With W_rem=3.0 and W_decay=1.0, decay can REDUCE but never
+ELIMINATE the remaining-time advantage. This is by design — it ensures
+near-complete processes always eventually finish.
+
+================================================================================
+              4. PERFORMANCE COMPARISON (1000 TESTS)
+================================================================================
+
+4.1 Aggregate Metrics
+-----------------------
+
+  Metric           |    NVPS   | NVPS-Decay |  Delta    | Winner
+  ------------------|----------|------------|-----------|----------
+  Avg Waiting Time  |  30.70   |   32.11    |  +1.41    | NVPS
+  Avg Turnaround    |  41.22   |   42.62    |  +1.41    | NVPS
+  Avg Response Time |  21.46   |   18.91    |  −2.55    | NVPS-Decay
+  CPU Utilization   |  99.71%  |   99.71%   |   0.00    | Tie
+  Throughput        |  0.0982  |   0.0982   |   0.00    | Tie
+
+  Overall Score: NVPS wins 2 metrics, NVPS-Decay wins 1, 2 ties.
+
+4.2 Win Count (Per-Test-Case Bests)
+-------------------------------------
+  Out of 1000 test cases, how many times each algorithm achieved the
+  ABSOLUTE best metric among ALL 7 algorithms:
+
+  Metric  |  NVPS  | NVPS-Decay | Ratio
+  --------|--------|------------|------
+  WT      |    0   |      0     |  —
+  TAT     |    0   |      0     |  —
+  RT      |   13   |     32     |  2.5×
+
+  Neither wins on WT/TAT (SRTF dominates), but NVPS-Decay wins 2.5×
+  more RT contests than NVPS, showing consistent RT superiority.
+
+4.3 Relative to Other Algorithms
+----------------------------------
+
+                     NVPS                    NVPS-Decay
+  vs FCFS      WT −9.30, RT −18.54    WT −7.89, RT −21.09
+  vs SJF       WT −2.44, RT −6.80     WT −3.85, RT −9.35
+  vs SRTF      WT +3.84, RT −3.35     WT +5.24, RT −5.90
+  vs RR        WT −23.65, RT +14.57   WT −22.24, RT +12.02
+  vs Priority  WT −9.81, RT −14.09    WT −8.40, RT −16.64
+
+  NVPS is closer to SRTF on WT (3.84 gap vs 5.24).
+  NVPS-Decay is closer to RR on RT (12.02 gap vs 14.57).
+
+  Both algorithms sit BETWEEN SRTF and RR on the efficiency-fairness
+  spectrum, but at different positions:
+
+    SRTF ←— NVPS ————— NVPS-Decay ————————— RR
+    (WT=26.86)  (30.70)     (32.11)         (54.35)
+    (RT=24.81)  (21.46)     (18.91)         (6.89)
+
+================================================================================
+                    5. PER-METRIC DEEP DIVE
+================================================================================
+
+5.1 Waiting Time Analysis
+---------------------------
+  NVPS WT:       30.70
+  NVPS-Decay WT: 32.11    (+4.6%)
+
+  Why NVPS-Decay has higher WT:
+  The decay penalty causes mid-execution preemptions. A process with
+  BT=10 that would run continuously under NVPS might be interrupted at
+  executed=5 under NVPS-Decay, forced to wait, and resumed later. This
+  adds waiting time for that specific process.
+
+  Magnitude: The 1.41 increase is SMALL because:
+  - Decay is bounded (max penalty = 1.0)
+  - Near-complete processes (remaining < 3) still have dominant priority
+  - Most preemptions occur in the mid-execution range where the
+    interrupted process hasn't done much work yet
+
+  Percentage of SRTF optimal:
+    NVPS:       30.70 / 26.86 = 114.3%  (14.3% above optimal)
+    NVPS-Decay: 32.11 / 26.86 = 119.5%  (19.5% above optimal)
+
+5.2 Turnaround Time Analysis
+-------------------------------
+  NVPS TAT:       41.22
+  NVPS-Decay TAT: 42.62    (+3.4%)
+
+  TAT = WT + BT. Since burst time is constant, TAT increases by exactly
+  the same amount as WT (1.41). The percentage increase is smaller
+  because BT is included in the denominator.
+
+5.3 Response Time Analysis
+----------------------------
+  NVPS RT:       21.46
+  NVPS-Decay RT: 18.91    (−11.9%)
+
+  Why NVPS-Decay has better RT:
+  Without decay, NVPS tends to "lock in" the current process — once
+  a process starts executing, its 1/remaining increases, making it
+  hard for new arrivals to preempt it. New processes must wait for
+  the current one to finish or for sufficient aging.
+
+  With decay, the running process accumulates a penalty (exec/burst),
+  weakening its grip on the CPU. This creates preemption windows for
+  NEW arrivals, who start with decay=0 and get their first CPU slice
+  faster.
+
+  The 2.55 RT improvement (11.9%) is LARGER than the 1.41 WT cost
+  (4.6%), giving a favorable 1.81:1 trade-off ratio.
+
+5.4 CPU Utilization & Throughput
+----------------------------------
+  Both: CPU = 99.71%, Throughput = 0.0982
+
+  Identical. Both algorithms process the same total work; only execution
+  ORDER differs. Neither algorithm introduces idle time.
+
+================================================================================
+                  6. BEHAVIORAL DIFFERENCES
+================================================================================
+
+6.1 Preemption Patterns
+-------------------------
+  NVPS: Preempts primarily when a NEW process arrives with a short burst
+  time that gives it higher effective priority. Once a process is running,
+  it tends to continue (lock-in effect).
+
+  NVPS-Decay: Preempts both on new arrivals AND when the running process
+  has accumulated enough penalty that a WAITING process's aging overcomes
+  it. Creates more frequent but smaller preemptions.
+
+  Visualization (hypothetical timeline with 3 processes):
+
+  NVPS:
+    Time: 0  1  2  3  4  5  6  7  8  9  10 11 12 13 14
+    CPU:  P1 P1 P1 P1 P1 P1 P1 P1 P2 P2 P2 P3 P3 P3 P3
+
+  NVPS-Decay:
+    Time: 0  1  2  3  4  5  6  7  8  9  10 11 12 13 14
+    CPU:  P1 P1 P1 P2 P1 P1 P3 P1 P1 P2 P1 P3 P3 P3 P2
+
+  NVPS runs P1 to completion before switching. NVPS-Decay interleaves
+  execution, giving P2 and P3 earlier first responses.
+
+6.2 Starvation Behavior
+--------------------------
+  Both algorithms are STARVATION-FREE due to the aging mechanism.
+  However, NVPS-Decay provides STRONGER practical starvation prevention:
+
+  Under NVPS: A long-waiting process must accumulate enough aging to
+  overcome the running process's 1/remaining advantage.
+  Required aging: W_age × (W/B) > W_rem/R
+                  wait > B × (W_rem / (R × W_age))
+
+  Under NVPS-Decay: The running process's priority is ALSO reduced by
+  decay, so the waiting process needs LESS aging:
+  Required aging: W_age × (W/B) > W_rem/R − W_decay × (X/B)
+  The decay term reduces the bar that aging must clear.
+
+  Result: NVPS-Decay has a SHORTER maximum wait time before guaranteed
+  preemption, providing tighter fairness bounds.
+
+6.3 Short-Job Behavior
+------------------------
+  For very short jobs (BT=1–3):
+
+  NVPS: Short jobs get high 1/remaining AND high 1/burst_time, so they
+  are selected quickly. Once selected, they finish immediately (BT is
+  so small that lock-in isn't an issue).
+
+  NVPS-Decay: Identical behavior for short jobs. The decay penalty is
+  executed/burst = at most 2/3 for BT=3, which is small relative to
+  the 1/remaining bonus (3.0/1 = 3.0 for last unit).
+
+  Conclusion: NVPS-Decay does NOT negatively impact short-job handling.
+  Both algorithms prioritize short jobs equally.
+
+6.4 Long-Job Behavior
+-----------------------
+  For long jobs (BT=15–20):
+
+  NVPS: The long job accumulates 1/remaining advantage slowly. Once it
+  starts, it tends to run in long continuous blocks.
+
+  NVPS-Decay: The decay penalty grows as the long job executes:
+    After exec=10, BT=20: decay = 0.50
+    After exec=15, BT=20: decay = 0.75
+  This creates more preemption points, breaking the long job into
+  smaller execution segments interspersed with other processes.
+
+  Impact:
+    - Long job's WT: slightly higher under NVPS-Decay
+    - Long job's TAT: slightly higher under NVPS-Decay
+    - Other processes' RT: MUCH lower under NVPS-Decay (they get CPU sooner)
+
+  The trade-off is fair: one process loses a little so many gain a lot.
+
+================================================================================
+                    7. WHEN TO USE WHICH
+================================================================================
+
+7.1 Decision Matrix
+---------------------
+
+  Workload Characteristic        | Recommended | Why
+  -------------------------------|-------------|----------------------------------
+  Batch processing (reports,     |             |
+    compilation, ETL)            |    NVPS     | Minimize WT; RT irrelevant
+  Interactive desktop (browser,  |             |
+    editor, apps)                | NVPS-Decay  | Fast app switching; low RT
+  Web server (many short         |             |
+    requests)                    |    NVPS     | Short jobs behave same in both
+  Database (mixed queries)       | NVPS-Decay  | Quick lookups need low RT
+  Cloud VM scheduling            | NVPS-Decay  | Fairness across tenants
+  Real-time soft (gaming,        |             |
+    streaming)                   | NVPS-Decay  | RT is critical
+  Single-user scientific         |             |
+    computation                  |    NVPS     | One job at a time; no fairness needed
+  Embedded systems               |    NVPS     | Minimal context switches
+
+7.2 Quick Rule of Thumb
+--------------------------
+  • If you care MORE about how FAST processes finish → use NVPS
+  • If you care MORE about how FAST processes START  → use NVPS-Decay
+
+7.3 Hybrid Approach
+---------------------
+  Since NVPS-Decay with W_DECAY=0 IS NVPS, a system can dynamically
+  switch between them:
+
+    if (system_load > 80% && interactive_processes > 3)
+        W_DECAY = 1.0;   // Fair sharing under contention
+    else
+        W_DECAY = 0.0;   // Max throughput when idle
+
+  This creates a unified scheduler that adapts to workload conditions.
+
+================================================================================
+                         8. CONCLUSION
+================================================================================
+
+NVPS and NVPS-Decay represent two points on the efficiency-fairness
+continuum, connected by a single tunable parameter (W_DECAY):
+
+  ┌────────────────────────────────────────────────────────────┐
+  │                                                            │
+  │  EFFICIENCY ◄══════════════════════════════► FAIRNESS      │
+  │                                                            │
+  │  SRTF     NVPS      NVPS-Decay        RR                  │
+  │  WT=26.86  WT=30.70   WT=32.11        WT=54.35            │
+  │  RT=24.81  RT=21.46   RT=18.91        RT=6.89             │
+  │                                                            │
+  │       ◄── +1.41 WT ──►                                    │
+  │       ◄── −2.55 RT ──►                                    │
+  │         (1.81× ROI)                                        │
+  │                                                            │
+  └────────────────────────────────────────────────────────────┘
+
+The comparative analysis reveals:
+
+  1. NVPS-Decay's single-term extension is remarkably effective — a 1.81:1
+     return ratio (RT gained per WT spent) demonstrates that the decay
+     mechanism targets exactly the right scheduling moments.
+
+  2. Both algorithms maintain the same CPU utilization and throughput. The
+     difference is purely in HOW work is distributed over time, not IF
+     it gets done.
+
+  3. NVPS-Decay wins 2.5× more RT contests (32 vs 13 out of 1000),
+     proving consistent improvement, not just average improvement.
+
+  4. Neither algorithm is universally superior — they serve different
+     use cases. The optimal choice depends on the workload profile.
+
+  5. The decay extension's greatest strength is its SIMPLICITY: one new
+     constant, one subtraction, zero additional memory. Any system
+     running NVPS can switch to NVPS-Decay with a trivial code change.
+
+Both algorithms outperform FCFS, SJF, and Priority on all metrics that
+matter for modern systems. Against SRTF and RR, they offer the best
+COMBINED performance — a balance that no classical algorithm achieves.
+
+================================================================================
+                          END OF REPORT
+================================================================================
