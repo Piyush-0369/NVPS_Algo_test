@@ -3,65 +3,83 @@ CPU SCHEDULING BENCHMARK RESULTS
 ================================
 
 Algorithm: FCFS
-Avg Waiting Time     : 29.44
-Avg Turnaround Time  : 39.78
-Avg Response Time    : 29.44
+Avg Waiting Time     : 44.70
+Avg Turnaround Time  : 55.90
+Avg Response Time    : 44.70
 CPU Utilization (%)  : 100.00
-Throughput           : 0.10
+Throughput           : 0.09
 
 ---
 
 Algorithm: SJF
-Avg Waiting Time     : 20.00
-Avg Turnaround Time  : 30.33
-Avg Response Time    : 20.00
+Avg Waiting Time     : 33.00
+Avg Turnaround Time  : 44.20
+Avg Response Time    : 33.00
 CPU Utilization (%)  : 100.00
-Throughput           : 0.10
+Throughput           : 0.09
 
 ---
 
 Algorithm: SRTF
-Avg Waiting Time     : 19.89
-Avg Turnaround Time  : 30.22
-Avg Response Time    : 19.67
+Avg Waiting Time     : 28.60
+Avg Turnaround Time  : 39.80
+Avg Response Time    : 20.80
 CPU Utilization (%)  : 100.00
-Throughput           : 0.10
+Throughput           : 0.09
 
 ---
 
 Algorithm: Round Robin
-Avg Waiting Time     : 39.56
-Avg Turnaround Time  : 49.89
-Avg Response Time    : 6.00
+Avg Waiting Time     : 60.10
+Avg Turnaround Time  : 71.30
+Avg Response Time    : 6.60
 CPU Utilization (%)  : 100.00
-Throughput           : 0.10
+Throughput           : 0.09
 
 ---
 
 Algorithm: Priority
-Avg Waiting Time     : 35.67
-Avg Turnaround Time  : 46.00
-Avg Response Time    : 28.33
+Avg Waiting Time     : 48.30
+Avg Turnaround Time  : 59.50
+Avg Response Time    : 43.80
 CPU Utilization (%)  : 100.00
-Throughput           : 0.10
+Throughput           : 0.09
 
 ---
 
 Algorithm: NVPS
-Avg Waiting Time     : 22.22
-Avg Turnaround Time  : 32.56
-Avg Response Time    : 18.44
+Avg Waiting Time     : 35.30
+Avg Turnaround Time  : 46.50
+Avg Response Time    : 15.20
 CPU Utilization (%)  : 100.00
-Throughput           : 0.10
+Throughput           : 0.09
 
 ---
 
 Algorithm: NVPS-Decay
-Avg Waiting Time     : 23.22
-Avg Turnaround Time  : 33.56
-Avg Response Time    : 17.22
+Avg Waiting Time     : 35.70
+Avg Turnaround Time  : 46.90
+Avg Response Time    : 13.90
 CPU Utilization (%)  : 100.00
-Throughput           : 0.10
+Throughput           : 0.09
+
+---
+
+Algorithm: NVPS-v2
+Avg Waiting Time     : 35.50
+Avg Turnaround Time  : 46.70
+Avg Response Time    : 15.50
+CPU Utilization (%)  : 100.00
+Throughput           : 0.09
+
+---
+
+Algorithm: Q-NVPS
+Avg Waiting Time     : 37.00
+Avg Turnaround Time  : 48.20
+Avg Response Time    : 16.40
+CPU Utilization (%)  : 100.00
+Throughput           : 0.09
 
 ---
 
@@ -71,10 +89,12 @@ FINAL COMPARISON
 
 ## Algorithm   WT    TAT    RT    CPU%    THR
 
-FCFS         29.44 39.78 29.44 100.00 0.10
-SJF          20.00 30.33 20.00 100.00 0.10
-SRTF         19.89 30.22 19.67 100.00 0.10
-RR           39.56 49.89 6.00 100.00 0.10
-PRIORITY     35.67 46.00 28.33 100.00 0.10
-NVPS         22.22 32.56 18.44 100.00 0.10
-NVPS-DECAY   23.22 33.56 17.22 100.00 0.10
+FCFS         44.70 55.90 44.70 100.00 0.09
+SJF          33.00 44.20 33.00 100.00 0.09
+SRTF         28.60 39.80 20.80 100.00 0.09
+RR           60.10 71.30 6.60 100.00 0.09
+PRIORITY     48.30 59.50 43.80 100.00 0.09
+NVPS         35.30 46.50 15.20 100.00 0.09
+NVPS-DECAY   35.70 46.90 13.90 100.00 0.09
+NVPS-V2      35.50 46.70 15.50 100.00 0.09
+Q-NVPS       37.00 48.20 16.40 100.00 0.09

@@ -65,6 +65,24 @@ Throughput           : 0.14
 
 ---
 
+Algorithm: NVPS-v2
+Avg Waiting Time     : 10.50
+Avg Turnaround Time  : 17.75
+Avg Response Time    : 2.00
+CPU Utilization (%)  : 100.00
+Throughput           : 0.14
+
+---
+
+Algorithm: Q-NVPS
+Avg Waiting Time     : 10.88
+Avg Turnaround Time  : 18.12
+Avg Response Time    : 2.88
+CPU Utilization (%)  : 100.00
+Throughput           : 0.14
+
+---
+
 ========================================
 FINAL COMPARISON
 ================
@@ -78,3 +96,5 @@ RR           16.75 24.00 2.88 100.00 0.14
 PRIORITY     12.50 19.75 12.00 100.00 0.14
 NVPS         9.38 16.62 4.12 100.00 0.14
 NVPS-DECAY   9.38 16.62 3.50 100.00 0.14
+NVPS-V2      10.50 17.75 2.00 100.00 0.14
+Q-NVPS       10.88 18.12 2.88 100.00 0.14

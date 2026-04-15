@@ -1,0 +1,351 @@
+================================================================================
+        Q-NVPS: Quantum Normalized Variable Priority Scheduling
+        A Hybrid of NVPS Priority Selection and Round Robin Time Slicing
+                    -- Research Report --
+================================================================================
+
+Authors  : Piyush Sharma
+Date     : April 14, 2026
+Test Base: 1000 randomized workloads (5-15 processes each)
+
+================================================================================
+                         TABLE OF CONTENTS
+================================================================================
+
+  1. Abstract
+  2. Introduction & Motivation
+  3. Algorithm Design
+  4. Mathematical Formulation
+  5. Quantum and Preemption Policy
+  6. Experimental Setup
+  7. Benchmark Results
+  8. Comparative Analysis
+  9. Strengths and Weaknesses
+  10. Conclusion
+  11. References
+
+================================================================================
+                          1. ABSTRACT
+================================================================================
+
+Q-NVPS, or Quantum NVPS, is a hybrid CPU scheduling algorithm that combines the
+adaptive priority formula of NVPS-v2 with a Round Robin style time quantum. It
+keeps the three-factor NVPS-v2 priority model:
+
+  E_i(t) = alpha * (W_i / B_i)
+         + beta  * (1 / R_i)
+         - gamma * (X_i / B_i)
+
+but changes the execution policy. Instead of forcing a scheduling decision at
+every single time unit, Q-NVPS allows the selected process to run for up to a
+bounded time quantum:
+
+  TIME_QUANTUM      = 3
+  PREEMPT_THRESHOLD = 0.7
+
+The selected process is not locked blindly. At each time unit inside the
+quantum, priorities are recomputed. If another process exceeds the current
+process by more than the threshold, Q-NVPS preempts early.
+
+Across 1000 randomized workloads, Q-NVPS achieved:
+
+  Avg Waiting Time     : 32.06
+  Avg Turnaround Time  : 42.60
+  Avg Response Time    : 17.45
+  CPU Utilization      : 99.73%
+  Throughput           : 0.0982
+
+Q-NVPS is less aggressive than NVPS-v2 and produces slightly higher waiting
+and response times in this benchmark. Its main design value is stability: it
+reduces scheduling churn by using quantum-bounded execution while still allowing
+early preemption when a much better process appears.
+
+================================================================================
+                    2. INTRODUCTION & MOTIVATION
+================================================================================
+
+NVPS and NVPS-v2 are highly responsive because they can change decisions every
+time unit. That responsiveness is useful, but in real CPU schedulers, frequent
+re-evaluation can imply high scheduling overhead and many context switches.
+
+Round Robin takes the opposite approach: it uses a fixed time quantum, giving
+each process a slice of CPU time. This improves fairness and predictability,
+but Round Robin ignores burst time, waiting ratio, and dynamic priority.
+
+Q-NVPS is designed to occupy a middle position:
+
+  - Use NVPS-v2 to choose the best process
+  - Use a quantum to reduce overactive switching
+  - Recompute priorities inside the quantum
+  - Preempt only when a challenger is significantly better
+
+The result is a controlled-preemption scheduler rather than a fully greedy
+one-time-unit scheduler.
+
+================================================================================
+                       3. ALGORITHM DESIGN
+================================================================================
+
+Q-NVPS is PREEMPTIVE, but it does not automatically reschedule every time unit.
+It first selects the highest-priority ready process. Then it allows that process
+to execute for up to TIME_QUANTUM units.
+
+During the quantum, the scheduler recomputes priorities every time unit. This
+matters because:
+
+  - New processes may arrive
+  - Waiting processes gain aging priority
+  - The running process gains decay penalty
+  - The running process's remaining-time term changes
+
+Pseudocode:
+
+  FUNCTION Q_NVPS(processes[]):
+      executed_time[] = 0
+      current_time = 0
+      context_switches = 0
+
+      WHILE not all processes completed:
+          selected = ready process with highest NVPS-v2 priority
+
+          IF no process is ready:
+              current_time++
+              CONTINUE
+
+          quantum_used = 0
+
+          WHILE quantum_used < TIME_QUANTUM:
+              IF selected has never executed:
+                  response_time = current_time - arrival_time
+
+              Execute selected for 1 time unit
+              executed_time[selected]++
+              remaining_time[selected]--
+              current_time++
+              quantum_used++
+
+              IF selected completes:
+                  compute CT, TAT, WT
+                  BREAK
+
+              Recompute all priorities
+              challenger = highest-priority ready process
+
+              IF challenger_priority > selected_priority + PREEMPT_THRESHOLD:
+                  BREAK
+
+Tie-breaking:
+  1. Earlier arrival time
+  2. Smaller PID
+
+================================================================================
+                   4. MATHEMATICAL FORMULATION
+================================================================================
+
+Q-NVPS uses the same priority function as NVPS-v2:
+
+  E_i(t) = alpha * (W_i / B_i)
+         + beta  * (1 / R_i)
+         - gamma * (X_i / B_i)
+
+Where:
+  W_i = waiting time = current_time - arrival_time - executed_time
+  B_i = original burst time
+  R_i = remaining time
+  X_i = executed time so far
+
+Waiting time is clamped:
+
+  W_i = max(current_time - arrival_time - executed_time, 0)
+
+Parameter values:
+
+  Parameter         | Value | Meaning
+  ------------------|-------|---------------------------------------------
+  alpha             | 2.0   | Aging / fairness
+  beta              | 3.0   | Remaining-time / efficiency
+  gamma             | 1.0   | Decay / fair sharing
+  TIME_QUANTUM      | 3     | Maximum run length before forced reschedule
+  PREEMPT_THRESHOLD | 0.7   | Extra priority needed for early preemption
+
+================================================================================
+                 5. QUANTUM AND PREEMPTION POLICY
+================================================================================
+
+The time quantum is an upper bound, not a lock:
+
+  TIME_QUANTUM = 3
+
+A selected process may run for 1, 2, or 3 time units depending on:
+
+  - Whether it finishes
+  - Whether a challenger becomes significantly better
+  - Whether the quantum expires
+
+Q-NVPS preempts early only if:
+
+  E_challenger > E_current + PREEMPT_THRESHOLD
+
+With PREEMPT_THRESHOLD = 0.7, tiny priority differences do not cause immediate
+switching. This reduces jitter and gives the running process a chance to make
+progress.
+
+Behavioral effect:
+
+Compared with NVPS-v2:
+  - Q-NVPS is less reactive
+  - Q-NVPS allows more local continuity
+  - Q-NVPS may delay a newly arrived process unless its priority advantage is
+    large enough
+  - Q-NVPS can have slightly higher response time
+
+Compared with Round Robin:
+  - Q-NVPS does not follow a simple queue rotation
+  - Q-NVPS selects based on dynamic priority
+  - Q-NVPS can preempt inside the quantum
+  - Q-NVPS is much better on average WT and TAT in this benchmark
+
+================================================================================
+                      6. EXPERIMENTAL SETUP
+================================================================================
+
+The scheduler was tested using the same benchmark set:
+
+  Number of workloads : 1000
+  Processes per test  : 5-15
+  Arrival time range  : 0-20
+  Burst time range    : 1-20
+  Priority range      : 1-10
+
+Algorithms compared:
+
+  - FCFS
+  - SJF
+  - SRTF
+  - Round Robin
+  - Priority
+  - NVPS
+  - NVPS-Decay
+  - NVPS-v2
+  - Q-NVPS
+
+================================================================================
+                       7. BENCHMARK RESULTS
+================================================================================
+
+  Algorithm     | WT    | TAT   | RT    | CPU%  | THR
+  --------------|-------|-------|-------|-------|-------
+  FCFS          | 39.36 | 49.90 | 39.36 | 99.73 | 0.0982
+  SJF           | 27.80 | 38.34 | 27.80 | 99.73 | 0.0982
+  SRTF          | 26.40 | 36.93 | 24.32 | 99.73 | 0.0982
+  RR            | 53.41 | 63.95 |  6.81 | 99.73 | 0.0982
+  PRIORITY      | 40.11 | 50.65 | 34.82 | 99.73 | 0.0982
+  NVPS          | 30.11 | 40.65 | 21.07 | 99.73 | 0.0982
+  NVPS-DECAY    | 31.49 | 42.03 | 18.59 | 99.73 | 0.0982
+  NVPS-V2       | 31.23 | 41.77 | 15.69 | 99.73 | 0.0982
+  Q-NVPS        | 32.06 | 42.60 | 17.45 | 99.73 | 0.0982
+
+Out of 1000 test cases, Q-NVPS achieved:
+
+  WT wins : 0
+  TAT wins: 0
+  RT wins : 0
+
+This does not mean Q-NVPS performs poorly. Its averages are still much better
+than FCFS and Priority, and its response time is better than SRTF, NVPS, and
+NVPS-Decay. The zero win count means that other algorithms, especially Round
+Robin and NVPS-v2, more often achieved the absolute best single-test response
+time.
+
+================================================================================
+                       8. COMPARATIVE ANALYSIS
+================================================================================
+
+Q-NVPS vs Original NVPS:
+
+  Metric | NVPS  | Q-NVPS | Difference | Winner
+  -------|-------|--------|------------|---------
+  WT     | 30.11 | 32.06  | +1.95      | NVPS
+  TAT    | 40.65 | 42.60  | +1.96      | NVPS
+  RT     | 21.07 | 17.45  | -3.62      | Q-NVPS
+
+Q-NVPS improves response time over original NVPS but loses some efficiency.
+
+Q-NVPS vs NVPS-Decay:
+
+  Metric | NVPS-Decay | Q-NVPS | Difference | Winner
+  -------|------------|--------|------------|---------
+  WT     | 31.49      | 32.06  | +0.57      | NVPS-Decay
+  TAT    | 42.03      | 42.60  | +0.57      | NVPS-Decay
+  RT     | 18.59      | 17.45  | -1.14      | Q-NVPS
+
+Q-NVPS sits slightly more toward responsiveness than NVPS-Decay.
+
+Q-NVPS vs NVPS-v2:
+
+  Metric | NVPS-v2 | Q-NVPS | Difference | Winner
+  -------|---------|--------|------------|---------
+  WT     | 31.23   | 32.06  | +0.83      | NVPS-v2
+  TAT    | 41.77   | 42.60  | +0.83      | NVPS-v2
+  RT     | 15.69   | 17.45  | +1.76      | NVPS-v2
+
+NVPS-v2 wins on average metrics because it is allowed to react every time unit.
+Q-NVPS intentionally dampens that reaction using a quantum and threshold.
+
+Q-NVPS vs Round Robin:
+
+  Metric | RR    | Q-NVPS | Difference | Winner
+  -------|-------|--------|------------|---------
+  WT     | 53.41 | 32.06  | -21.35     | Q-NVPS
+  TAT    | 63.95 | 42.60  | -21.35     | Q-NVPS
+  RT     |  6.81 | 17.45  | +10.64     | RR
+
+Round Robin remains superior for pure first-response behavior, but Q-NVPS is
+far stronger on waiting time and turnaround time.
+
+================================================================================
+                  9. STRENGTHS AND WEAKNESSES
+================================================================================
+
+Strengths:
+
+  - Combines dynamic NVPS priority with bounded quantum execution
+  - Better response time than original NVPS and NVPS-Decay
+  - Much better WT/TAT than Round Robin
+  - Avoids switching on tiny priority differences
+  - More stable behavior than a fully greedy one-time-unit scheduler
+
+Weaknesses:
+
+  - Worse average WT/TAT/RT than NVPS-v2 in the benchmark
+  - Zero absolute win counts across WT, TAT, and RT in the 1000-test report
+  - Requires tuning of TIME_QUANTUM and PREEMPT_THRESHOLD
+  - Context-switch benefits should be measured explicitly in future tests
+
+================================================================================
+                          10. CONCLUSION
+================================================================================
+
+Q-NVPS is a useful hybrid scheduler. It does not dominate NVPS-v2 on the current
+average metrics, but it represents an important design direction: dynamic
+priority scheduling with controlled preemption frequency.
+
+Its results show a clear trade-off:
+
+  - Better response time than original NVPS and NVPS-Decay
+  - Worse average response time than NVPS-v2
+  - Better waiting and turnaround time than Round Robin
+  - More stable scheduling behavior by design
+
+Q-NVPS is therefore best understood as a stability-focused member of the NVPS
+family, not as the purely metric-optimal member.
+
+================================================================================
+                          11. REFERENCES
+================================================================================
+
+  [1] Silberschatz, Galvin, Gagne. Operating System Concepts.
+  [2] Tanenbaum, A. Modern Operating Systems.
+  [3] Project benchmark results: report4.txt, generated April 14, 2026.
+  [4] Source implementation: custom_q_nvps.c
+

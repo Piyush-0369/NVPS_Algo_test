@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define NUM_ALGOS 7
+#define NUM_ALGOS 9
 
 typedef struct {
     double wt, tat, rt, cpu, thr;
@@ -81,10 +81,10 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    const char *names[NUM_ALGOS] = {"FCFS", "SJF", "SRTF", "RR", "PRIORITY", "NVPS", "NVPS-DECAY"};
+    const char *names[NUM_ALGOS] = {"FCFS", "SJF", "SRTF", "RR", "PRIORITY", "NVPS", "NVPS-DECAY", "NVPS-V2", "Q-NVPS"};
 
     fprintf(out, "================================================================\n");
-    fprintf(out, "Report on Custom NVPS & NVPS-Decay vs Existing Algorithms\n");
+    fprintf(out, "Report on Custom NVPS, NVPS-Decay, NVPS-v2 & Q-NVPS vs Existing Algorithms\n");
     fprintf(out, "Based on %d random test cases (%d successfully parsed)\n", num_tests, count);
     fprintf(out, "================================================================\n\n");
 
@@ -135,6 +135,32 @@ int main(int argc, char *argv[]) {
                 (sums[j].rt - sums[nvps_decay].rt) / count);
     }
 
+    /* NVPS-v2 comparison (index 7) */
+    int nvps_v2 = 7;
+    fprintf(out, "\n--------------------------------------------------------------\n");
+    fprintf(out, "NVPS-v2 Comparison (positive = NVPS-v2 is better):\n\n");
+    for (int j = 0; j < NUM_ALGOS; j++) {
+        if (j == nvps_v2) continue;
+        fprintf(out, "NVPS-v2 vs %-10s  WT: %+.2f, TAT: %+.2f, RT: %+.2f\n",
+                names[j],
+                (sums[j].wt - sums[nvps_v2].wt) / count,
+                (sums[j].tat - sums[nvps_v2].tat) / count,
+                (sums[j].rt - sums[nvps_v2].rt) / count);
+    }
+
+    /* Q-NVPS comparison (index 8) */
+    int q_nvps = 8;
+    fprintf(out, "\n--------------------------------------------------------------\n");
+    fprintf(out, "Q-NVPS Comparison (positive = Q-NVPS is better):\n\n");
+    for (int j = 0; j < NUM_ALGOS; j++) {
+        if (j == q_nvps) continue;
+        fprintf(out, "Q-NVPS vs %-10s  WT: %+.2f, TAT: %+.2f, RT: %+.2f\n",
+                names[j],
+                (sums[j].wt - sums[q_nvps].wt) / count,
+                (sums[j].tat - sums[q_nvps].tat) / count,
+                (sums[j].rt - sums[q_nvps].rt) / count);
+    }
+
     /* Dynamic summary */
     fprintf(out, "\n================================================================\n");
     fprintf(out, "Summary:\n");
@@ -145,7 +171,10 @@ int main(int argc, char *argv[]) {
     double decay_rt = sums[nvps_decay].rt / count;
     double srtf_wt = sums[2].wt / count;
     double fcfs_wt = sums[0].wt / count;
-    double rr_rt   = sums[3].rt / count;
+    double v2_wt = sums[nvps_v2].wt / count;
+    double v2_rt = sums[nvps_v2].rt / count;
+    double q_wt = sums[q_nvps].wt / count;
+    double q_rt = sums[q_nvps].rt / count;
 
     if (nvps_wt <= srtf_wt * 1.15)
         fprintf(out, "- NVPS achieves WT within 15%% of SRTF (optimal), demonstrating excellent efficiency.\n");
@@ -175,6 +204,10 @@ int main(int argc, char *argv[]) {
                 decay_wt, nvps_wt);
 
     fprintf(out, "- The decay term successfully redistributes CPU time more equitably.\n");
+    fprintf(out, "- NVPS-v2 averages WT %.2f and RT %.2f using the simplified 3-factor model.\n",
+            v2_wt, v2_rt);
+    fprintf(out, "- Q-NVPS averages WT %.2f and RT %.2f with quantum-bounded priority scheduling.\n",
+            q_wt, q_rt);
     fprintf(out, "================================================================\n");
 
     fclose(out);

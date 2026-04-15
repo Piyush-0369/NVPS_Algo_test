@@ -1,0 +1,377 @@
+================================================================================
+        NVPS-v2: Simplified Normalized Variable Priority Scheduling
+        A Three-Factor Adaptive CPU Scheduling Algorithm
+                    -- Research Report --
+================================================================================
+
+Authors  : Piyush Sharma
+Date     : April 14, 2026
+Test Base: 1000 randomized workloads (5-15 processes each)
+
+================================================================================
+                         TABLE OF CONTENTS
+================================================================================
+
+  1. Abstract
+  2. Introduction & Motivation
+  3. Background: From NVPS to NVPS-v2
+  4. Algorithm Design
+  5. Mathematical Formulation
+  6. Experimental Setup
+  7. Benchmark Results
+  8. Comparative Analysis
+  9. Strengths and Weaknesses
+  10. Conclusion
+  11. References
+
+================================================================================
+                          1. ABSTRACT
+================================================================================
+
+NVPS-v2 is a simplified version of the original NVPS scheduling algorithm.
+The original NVPS combines four positive scheduling factors: remaining time,
+aging, short-burst preference, and static priority. NVPS-Decay later adds a
+fifth factor: decay based on CPU time already consumed.
+
+NVPS-v2 reduces this model to three core factors only:
+  - Aging, for fairness and starvation prevention
+  - Remaining time, for efficiency and SRTF-like behavior
+  - Decay, for anti-monopoly CPU sharing
+
+The resulting priority formula is:
+
+  E_i(t) = alpha * (W_i / B_i)
+         + beta  * (1 / R_i)
+         - gamma * (X_i / B_i)
+
+Using alpha=2.0, beta=3.0, and gamma=1.0, NVPS-v2 achieved the following
+average results across 1000 randomized workloads:
+
+  Avg Waiting Time     : 31.23
+  Avg Turnaround Time  : 41.77
+  Avg Response Time    : 15.69
+  CPU Utilization      : 99.73%
+  Throughput           : 0.0982
+
+Compared with the original NVPS, NVPS-v2 gives up 1.12 units of waiting time
+but improves response time by 5.38 units. Compared with NVPS-Decay, it improves
+both waiting time by 0.27 and response time by 2.90. This makes NVPS-v2 the
+strongest response-time performer among the NVPS family in this test set,
+while still keeping waiting time close to the original NVPS.
+
+================================================================================
+                    2. INTRODUCTION & MOTIVATION
+================================================================================
+
+The first NVPS design was intentionally multi-factor. It combined multiple
+classic scheduling ideas into one adaptive formula:
+
+  - SRTF-like efficiency through remaining time
+  - Aging for starvation prevention
+  - Short-burst bonus for interactive jobs
+  - Static priority for administrative influence
+
+NVPS-Decay then added a fifth factor: a penalty for processes that have already
+consumed CPU time. That improved fairness and response time, but made the model
+more complex.
+
+NVPS-v2 asks a simpler research question:
+
+  Can the useful behavior of NVPS and NVPS-Decay be preserved using only the
+  three most fundamental factors?
+
+The answer from the benchmark is yes. NVPS-v2 removes the short-burst and
+static-priority terms, yet still improves response time significantly. Its
+behavior is easier to explain, easier to tune, and easier to implement.
+
+================================================================================
+                 3. BACKGROUND: FROM NVPS TO NVPS-v2
+================================================================================
+
+3.1 Original NVPS Formula
+-------------------------
+
+  E_i(t) = W_remaining * (1 / R_i)
+         + W_aging     * (W_i / B_i)
+         + W_short     * (1 / B_i)
+         + W_priority  * P_i
+
+3.2 NVPS-Decay Formula
+----------------------
+
+  E_i(t) = W_remaining * (1 / R_i)
+         + W_aging     * (W_i / B_i)
+         + W_short     * (1 / B_i)
+         + W_priority  * P_i
+         - W_decay     * (X_i / B_i)
+
+3.3 NVPS-v2 Formula
+-------------------
+
+  E_i(t) = alpha * (W_i / B_i)
+         + beta  * (1 / R_i)
+         - gamma * (X_i / B_i)
+
+NVPS-v2 removes:
+  - Static priority P_i
+  - Short-burst constant 1 / B_i
+
+It keeps:
+  - Aging
+  - Remaining-time preference
+  - Decay
+
+This makes the scheduler more conceptually pure: every factor changes over
+time and directly represents a scheduling pressure.
+
+================================================================================
+                       4. ALGORITHM DESIGN
+================================================================================
+
+NVPS-v2 is a PREEMPTIVE scheduler. At every logical time unit, it examines all
+arrived and unfinished processes, computes their effective priority, and runs
+the process with the highest priority for exactly one time unit.
+
+Scheduling pressures:
+
+  Factor          | Purpose
+  ----------------|------------------------------------------------------------
+  Aging           | Raises priority of processes that are waiting
+  Remaining time  | Favors processes closer to completion
+  Decay           | Penalizes processes that have already consumed CPU time
+
+Pseudocode:
+
+  FUNCTION NVPS_v2(processes[]):
+      executed_time[] = 0
+      current_time = 0
+
+      WHILE not all processes completed:
+          selected = none
+          best_priority = -infinity
+
+          FOR each ready process i:
+              wait_time = current_time - arrival_time - executed_time[i]
+              wait_time = max(wait_time, 0)
+
+              priority = alpha * (wait_time / burst_time)
+                       + beta  * (1 / remaining_time)
+                       - gamma * (executed_time[i] / burst_time)
+
+              Select the highest-priority process
+
+          IF no process is ready:
+              current_time++
+              CONTINUE
+
+          IF selected has never executed:
+              response_time = current_time - arrival_time
+
+          Execute selected for 1 time unit
+          executed_time[selected]++
+          remaining_time[selected]--
+          current_time++
+
+          IF selected completes:
+              completion_time = current_time
+              turnaround_time = completion_time - arrival_time
+              waiting_time = turnaround_time - burst_time
+
+Tie-breaking:
+  1. Earlier arrival time
+  2. Smaller PID
+
+================================================================================
+                   5. MATHEMATICAL FORMULATION
+================================================================================
+
+For process i at time t:
+
+  E_i(t) = alpha * (W_i / B_i)
+         + beta  * (1 / R_i)
+         - gamma * (X_i / B_i)
+
+Where:
+  W_i = waiting time = current_time - arrival_time - executed_time
+  B_i = original burst time
+  R_i = remaining time
+  X_i = executed time so far
+
+Waiting time is clamped:
+
+  W_i = max(current_time - arrival_time - executed_time, 0)
+
+Parameter values:
+
+  Parameter | Value | Meaning
+  ----------|-------|--------------------------------------------
+  alpha     | 2.0   | Aging / fairness
+  beta      | 3.0   | Remaining-time / efficiency
+  gamma     | 1.0   | Decay / anti-monopoly CPU sharing
+
+The aging term grows as a process waits. This prevents starvation because a
+waiting process eventually receives enough priority to run.
+
+The remaining-time term increases as a process gets closer to completion. This
+preserves the SRTF-like efficiency that made original NVPS competitive on
+waiting time and turnaround time.
+
+The decay term increases as a process consumes CPU time. Since it is subtracted,
+it reduces the priority of recently running processes and creates more CPU
+sharing.
+
+Complexity:
+
+  Time Complexity : O(T * n)
+  Space Complexity: O(n)
+
+Where T is total logical time and n is the number of processes.
+
+================================================================================
+                      6. EXPERIMENTAL SETUP
+================================================================================
+
+The scheduler was tested using the same generated workload set as the existing
+benchmark:
+
+  Number of workloads : 1000
+  Processes per test  : 5-15
+  Arrival time range  : 0-20
+  Burst time range    : 1-20
+  Priority range      : 1-10
+
+Algorithms compared:
+
+  - FCFS
+  - SJF
+  - SRTF
+  - Round Robin
+  - Priority
+  - NVPS
+  - NVPS-Decay
+  - NVPS-v2
+  - Q-NVPS
+
+Metrics:
+
+  - Average Waiting Time (WT)
+  - Average Turnaround Time (TAT)
+  - Average Response Time (RT)
+  - CPU Utilization
+  - Throughput
+
+================================================================================
+                       7. BENCHMARK RESULTS
+================================================================================
+
+  Algorithm     | WT    | TAT   | RT    | CPU%  | THR
+  --------------|-------|-------|-------|-------|-------
+  FCFS          | 39.36 | 49.90 | 39.36 | 99.73 | 0.0982
+  SJF           | 27.80 | 38.34 | 27.80 | 99.73 | 0.0982
+  SRTF          | 26.40 | 36.93 | 24.32 | 99.73 | 0.0982
+  RR            | 53.41 | 63.95 |  6.81 | 99.73 | 0.0982
+  PRIORITY      | 40.11 | 50.65 | 34.82 | 99.73 | 0.0982
+  NVPS          | 30.11 | 40.65 | 21.07 | 99.73 | 0.0982
+  NVPS-DECAY    | 31.49 | 42.03 | 18.59 | 99.73 | 0.0982
+  NVPS-V2       | 31.23 | 41.77 | 15.69 | 99.73 | 0.0982
+  Q-NVPS        | 32.06 | 42.60 | 17.45 | 99.73 | 0.0982
+
+Out of 1000 test cases, NVPS-v2 achieved:
+
+  WT wins : 0
+  TAT wins: 0
+  RT wins : 68
+
+SRTF dominates waiting time and turnaround time, while RR dominates response
+time. NVPS-v2's 68 response-time wins are notable because it beats the older
+NVPS family members on this metric:
+
+  NVPS       : 6 RT wins
+  NVPS-Decay : 35 RT wins
+  NVPS-v2    : 68 RT wins
+
+================================================================================
+                       8. COMPARATIVE ANALYSIS
+================================================================================
+
+NVPS-v2 vs Original NVPS:
+
+  Metric | NVPS  | NVPS-v2 | Difference | Winner
+  -------|-------|---------|------------|---------
+  WT     | 30.11 | 31.23   | +1.12      | NVPS
+  TAT    | 40.65 | 41.77   | +1.12      | NVPS
+  RT     | 21.07 | 15.69   | -5.38      | NVPS-v2
+
+NVPS-v2 trades a small amount of efficiency for a large improvement in response
+time. This is the strongest argument for the simplified model.
+
+NVPS-v2 vs NVPS-Decay:
+
+  Metric | NVPS-Decay | NVPS-v2 | Difference | Winner
+  -------|------------|---------|------------|---------
+  WT     | 31.49      | 31.23   | -0.27      | NVPS-v2
+  TAT    | 42.03      | 41.77   | -0.27      | NVPS-v2
+  RT     | 18.59      | 15.69   | -2.90      | NVPS-v2
+
+NVPS-v2 outperforms NVPS-Decay on all three major average metrics in the test
+set. Removing short-burst and static-priority terms did not hurt the scheduler;
+it improved the balance.
+
+NVPS-v2 vs Q-NVPS:
+
+  Metric | NVPS-v2 | Q-NVPS | Difference | Winner
+  -------|---------|--------|------------|---------
+  WT     | 31.23   | 32.06  | +0.83      | NVPS-v2
+  TAT    | 41.77   | 42.60  | +0.83      | NVPS-v2
+  RT     | 15.69   | 17.45  | +1.76      | NVPS-v2
+
+NVPS-v2 is more aggressive because it re-evaluates every time unit. Q-NVPS is
+more stable because it allows a selected process to continue within a bounded
+quantum unless a challenger is significantly better.
+
+================================================================================
+                  9. STRENGTHS AND WEAKNESSES
+================================================================================
+
+Strengths:
+
+  - Simple three-factor formula
+  - Strong response-time performance
+  - Starvation prevention through aging
+  - Better average WT/TAT/RT than NVPS-Decay in the benchmark
+  - Easier to explain and tune than the original five-factor family
+
+Weaknesses:
+
+  - Slightly worse waiting time than original NVPS
+  - More frequent scheduling decisions than Q-NVPS
+  - No direct use of static process priority
+  - Like SRTF-style algorithms, it requires burst-time knowledge or prediction
+
+================================================================================
+                          10. CONCLUSION
+================================================================================
+
+NVPS-v2 successfully simplifies the NVPS family into a clean three-factor
+model. It preserves the essential design idea of adaptive dynamic priority
+while removing two extra terms from the original model.
+
+The benchmark results show a strong practical outcome:
+
+  - Original NVPS remains best in the NVPS family for WT/TAT
+  - NVPS-v2 is best in the NVPS family for average response time
+  - NVPS-v2 beats NVPS-Decay on WT, TAT, and RT
+
+This makes NVPS-v2 a strong candidate for interactive mixed workloads where
+response time matters more than extracting the final small advantage in waiting
+time.
+
+================================================================================
+                          11. REFERENCES
+================================================================================
+
+  [1] Silberschatz, Galvin, Gagne. Operating System Concepts.
+  [2] Tanenbaum, A. Modern Operating Systems.
+  [3] Project benchmark results: report4.txt, generated April 14, 2026.
+  [4] Source implementation: custom_nvps_v2.c
+

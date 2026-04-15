@@ -12,6 +12,8 @@ void run_round_robin(Process p[], int n, int time_quantum);
 void run_priority(Process p[], int n, int preemptive, int aging);
 void run_custom_nvps(Process p[], int n);
 void run_custom_nvps_decay(Process p[], int n);
+void run_custom_nvps_v2(Process p[], int n);
+void run_custom_q_nvps(Process p[], int n);
 
 static void initialize_processes(Process p[], int n, int *at, int *bt, int *pr) {
     for (int i = 0; i < n; i++) {
@@ -72,9 +74,9 @@ int main(int argc, char *argv[]) {
     fprintf(fp, "CPU SCHEDULING BENCHMARK RESULTS\n");
     fprintf(fp, "================================\n\n");
 
-    Result results[7];
+    Result results[9];
     Process *temp = malloc(n * sizeof(Process));
-    const char *names[7] = {"FCFS", "SJF", "SRTF", "Round Robin", "Priority", "NVPS", "NVPS-Decay"};
+    const char *names[9] = {"FCFS", "SJF", "SRTF", "Round Robin", "Priority", "NVPS", "NVPS-Decay", "NVPS-v2", "Q-NVPS"};
 
     /* FCFS */
     memcpy(temp, original, n * sizeof(Process));
@@ -118,14 +120,26 @@ int main(int argc, char *argv[]) {
     results[6] = compute_metrics(temp, n);
     write_result(fp, names[6], &results[6]);
 
+    /* NVPS-v2 */
+    memcpy(temp, original, n * sizeof(Process));
+    run_custom_nvps_v2(temp, n);
+    results[7] = compute_metrics(temp, n);
+    write_result(fp, names[7], &results[7]);
+
+    /* Q-NVPS */
+    memcpy(temp, original, n * sizeof(Process));
+    run_custom_q_nvps(temp, n);
+    results[8] = compute_metrics(temp, n);
+    write_result(fp, names[8], &results[8]);
+
     /* Comparison table */
     fprintf(fp, "========================================\n");
     fprintf(fp, "FINAL COMPARISON\n");
     fprintf(fp, "================\n\n");
     fprintf(fp, "## Algorithm   WT    TAT    RT    CPU%%    THR\n\n");
 
-    const char *short_names[7] = {"FCFS", "SJF", "SRTF", "RR", "PRIORITY", "NVPS", "NVPS-DECAY"};
-    for (int i = 0; i < 7; i++)
+    const char *short_names[9] = {"FCFS", "SJF", "SRTF", "RR", "PRIORITY", "NVPS", "NVPS-DECAY", "NVPS-V2", "Q-NVPS"};
+    for (int i = 0; i < 9; i++)
         fprintf(fp, "%-12s %.2f %.2f %.2f %.2f %.2f\n",
                 short_names[i], results[i].avg_wt, results[i].avg_tat,
                 results[i].avg_rt, results[i].cpu_util, results[i].throughput);

@@ -1,0 +1,441 @@
+================================================================================
+        Four-Way Comparison of NVPS Scheduling Algorithms
+        NVPS vs NVPS-Decay vs NVPS-v2 vs Q-NVPS
+                    -- Comparison Report --
+================================================================================
+
+Authors  : Piyush Sharma
+Date     : April 14, 2026
+Test Base: 1000 randomized workloads (5-15 processes each)
+
+================================================================================
+                         TABLE OF CONTENTS
+================================================================================
+
+  1. Executive Summary
+  2. Algorithm Overview
+  3. Formula Comparison
+  4. Performance Comparison
+  5. Per-Metric Deep Dive
+  6. Behavioral Interpretation
+  7. When to Use Which
+  8. Final Ranking
+  9. Conclusion
+
+================================================================================
+                      1. EXECUTIVE SUMMARY
+================================================================================
+
+This report compares the four custom NVPS-family CPU scheduling algorithms:
+
+  1. NVPS
+  2. NVPS-Decay
+  3. NVPS-v2
+  4. Q-NVPS
+
+All four algorithms are dynamic priority schedulers. They differ in the number
+of formula factors and in how frequently they allow preemption.
+
+The latest 1000-test benchmark shows:
+
+  - Best WT/TAT among NVPS family       : NVPS
+  - Best average RT among NVPS family  : NVPS-v2
+  - Best balanced simplified model     : NVPS-v2
+  - Most stability-oriented design     : Q-NVPS
+  - Best fairness extension to NVPS    : NVPS-Decay
+
+Bottom line:
+
+  NVPS       = best efficiency in the family
+  NVPS-Decay = fairness-focused extension of NVPS
+  NVPS-v2    = best average response time in the family
+  Q-NVPS     = quantum-controlled stability variant
+
+================================================================================
+                       2. ALGORITHM OVERVIEW
+================================================================================
+
+2.1 NVPS
+--------
+
+Original NVPS uses four positive factors:
+
+  - Remaining time
+  - Aging
+  - Short-burst bonus
+  - Static priority
+
+It re-evaluates every time unit and selects the process with maximum effective
+priority.
+
+2.2 NVPS-Decay
+--------------
+
+NVPS-Decay extends NVPS by adding one negative factor:
+
+  - Decay based on executed_time / burst_time
+
+The decay term penalizes processes that have already consumed CPU time. This
+improves sharing and response time compared with original NVPS.
+
+2.3 NVPS-v2
+-----------
+
+NVPS-v2 simplifies the model to only three factors:
+
+  - Aging
+  - Remaining time
+  - Decay
+
+It removes:
+
+  - Short-burst bonus
+  - Static priority
+
+It re-evaluates every time unit, just like NVPS and NVPS-Decay.
+
+2.4 Q-NVPS
+----------
+
+Q-NVPS uses the same three-factor formula as NVPS-v2, but changes the execution
+policy. It runs the selected process for up to a time quantum:
+
+  TIME_QUANTUM      = 3
+  PREEMPT_THRESHOLD = 0.7
+
+It can still preempt early if a challenger's priority is more than 0.7 higher
+than the current process.
+
+================================================================================
+                       3. FORMULA COMPARISON
+================================================================================
+
+3.1 Original NVPS
+-----------------
+
+  E_i(t) = W_remaining * (1 / R_i)
+         + W_aging     * (W_i / B_i)
+         + W_short     * (1 / B_i)
+         + W_priority  * P_i
+
+Weights:
+
+  W_remaining = 3.0
+  W_aging     = 2.0
+  W_short     = 1.5
+  W_priority  = 0.5
+
+3.2 NVPS-Decay
+--------------
+
+  E_i(t) = W_remaining * (1 / R_i)
+         + W_aging     * (W_i / B_i)
+         + W_short     * (1 / B_i)
+         + W_priority  * P_i
+         - W_decay     * (X_i / B_i)
+
+Weights:
+
+  W_remaining = 3.0
+  W_aging     = 2.0
+  W_short     = 1.5
+  W_priority  = 0.5
+  W_decay     = 1.0
+
+3.3 NVPS-v2
+-----------
+
+  E_i(t) = alpha * (W_i / B_i)
+         + beta  * (1 / R_i)
+         - gamma * (X_i / B_i)
+
+Weights:
+
+  alpha = 2.0
+  beta  = 3.0
+  gamma = 1.0
+
+3.4 Q-NVPS
+----------
+
+Q-NVPS uses the same formula as NVPS-v2:
+
+  E_i(t) = alpha * (W_i / B_i)
+         + beta  * (1 / R_i)
+         - gamma * (X_i / B_i)
+
+But it adds scheduling-control parameters:
+
+  TIME_QUANTUM      = 3
+  PREEMPT_THRESHOLD = 0.7
+
+3.5 Feature Matrix
+------------------
+
+  Feature                 | NVPS | NVPS-Decay | NVPS-v2 | Q-NVPS
+  ------------------------|------|------------|---------|--------
+  Remaining-time factor   | Yes  | Yes        | Yes     | Yes
+  Aging factor            | Yes  | Yes        | Yes     | Yes
+  Short-burst factor      | Yes  | Yes        | No      | No
+  Static priority factor  | Yes  | Yes        | No      | No
+  Decay factor            | No   | Yes        | Yes     | Yes
+  Re-evaluate every unit  | Yes  | Yes        | Yes     | Inside quantum
+  Quantum upper bound     | No   | No         | No      | Yes
+  Preemption threshold    | No   | No         | No      | Yes
+
+================================================================================
+                    4. PERFORMANCE COMPARISON
+================================================================================
+
+4.1 NVPS Family Metrics
+-----------------------
+
+  Algorithm   | WT    | TAT   | RT    | CPU%  | THR
+  ------------|-------|-------|-------|-------|-------
+  NVPS        | 30.11 | 40.65 | 21.07 | 99.73 | 0.0982
+  NVPS-Decay  | 31.49 | 42.03 | 18.59 | 99.73 | 0.0982
+  NVPS-v2     | 31.23 | 41.77 | 15.69 | 99.73 | 0.0982
+  Q-NVPS      | 32.06 | 42.60 | 17.45 | 99.73 | 0.0982
+
+4.2 Ranking by Metric
+---------------------
+
+Waiting Time (lower is better):
+
+  1. NVPS        : 30.11
+  2. NVPS-v2     : 31.23
+  3. NVPS-Decay  : 31.49
+  4. Q-NVPS      : 32.06
+
+Turnaround Time (lower is better):
+
+  1. NVPS        : 40.65
+  2. NVPS-v2     : 41.77
+  3. NVPS-Decay  : 42.03
+  4. Q-NVPS      : 42.60
+
+Response Time (lower is better):
+
+  1. NVPS-v2     : 15.69
+  2. Q-NVPS      : 17.45
+  3. NVPS-Decay  : 18.59
+  4. NVPS        : 21.07
+
+4.3 Win Counts
+--------------
+
+Absolute wins among all 9 benchmarked algorithms:
+
+  Algorithm   | WT wins | TAT wins | RT wins
+  ------------|---------|----------|--------
+  NVPS        | 0       | 0        | 6
+  NVPS-Decay  | 0       | 0        | 35
+  NVPS-v2     | 0       | 0        | 68
+  Q-NVPS      | 0       | 0        | 0
+
+The NVPS family does not beat SRTF on WT/TAT wins, but it substantially improves
+RT over SRTF on averages. NVPS-v2 gets the most absolute response-time wins
+within the family.
+
+================================================================================
+                     5. PER-METRIC DEEP DIVE
+================================================================================
+
+5.1 Waiting Time
+----------------
+
+NVPS has the best waiting time because it keeps the short-burst and static
+priority factors and has no decay penalty. Its remaining-time preference creates
+strong completion pressure, which reduces average waiting time.
+
+NVPS-v2 comes second. Even though it uses decay, removing the extra short-burst
+and priority terms changes the balance enough to outperform NVPS-Decay on
+waiting time.
+
+Q-NVPS has the highest waiting time in the family because the quantum and
+threshold sometimes let the current process continue even when another process
+has become slightly better.
+
+5.2 Turnaround Time
+-------------------
+
+The turnaround-time ranking matches the waiting-time ranking because:
+
+  TAT = WT + BT
+
+Since all algorithms run on the same workloads with the same burst times,
+differences in average turnaround time largely track differences in average
+waiting time.
+
+5.3 Response Time
+-----------------
+
+NVPS-v2 has the best average response time in the family:
+
+  NVPS-v2 RT = 15.69
+
+This is 5.38 better than original NVPS and 2.90 better than NVPS-Decay.
+
+Q-NVPS has the second-best response time:
+
+  Q-NVPS RT = 17.45
+
+The quantum threshold delays some first responses compared with NVPS-v2, but it
+still improves over original NVPS and NVPS-Decay.
+
+================================================================================
+                    6. BEHAVIORAL INTERPRETATION
+================================================================================
+
+6.1 Efficiency-to-Responsiveness Spectrum
+-----------------------------------------
+
+The family can be understood as:
+
+  NVPS  ->  NVPS-Decay  ->  Q-NVPS  ->  NVPS-v2
+
+Efficiency side:
+
+  - NVPS has the lowest WT/TAT
+  - It is closest to SRTF behavior within the NVPS family
+
+Responsiveness side:
+
+  - NVPS-v2 has the lowest RT
+  - Q-NVPS is next, but adds quantum stability
+
+Fairness side:
+
+  - NVPS-Decay and NVPS-v2 both include decay
+  - Q-NVPS includes decay plus a quantum upper bound
+
+6.2 Why NVPS-v2 Beats NVPS-Decay
+--------------------------------
+
+NVPS-Decay keeps the original short-burst and static-priority factors. These
+factors can sometimes counteract the cleaner balance between aging, remaining
+time, and decay.
+
+NVPS-v2 removes those terms. The result is a more focused model where every
+factor changes dynamically:
+
+  - Waiting increases aging
+  - Running increases decay
+  - Progress changes remaining-time priority
+
+This cleaner interaction appears to improve response time strongly in the
+benchmark.
+
+6.3 Why Q-NVPS Does Not Beat NVPS-v2 on Averages
+------------------------------------------------
+
+Q-NVPS intentionally suppresses small preemptions. That is good for stability,
+but it can delay a process that NVPS-v2 would run immediately.
+
+Therefore Q-NVPS should not be judged only by WT/TAT/RT. Its intended advantage
+is fewer unstable switches, which requires explicit context-switch measurement
+to validate fully.
+
+================================================================================
+                         7. WHEN TO USE WHICH
+================================================================================
+
+Use NVPS when:
+
+  - Waiting time and turnaround time matter most
+  - Workloads are batch-heavy
+  - You want the best efficiency among the NVPS family
+
+Use NVPS-Decay when:
+
+  - You want to preserve the original NVPS formula
+  - You want a fairness improvement with minimal conceptual change
+  - You want better RT than NVPS without fully redesigning the model
+
+Use NVPS-v2 when:
+
+  - Response time matters most among the NVPS family
+  - You want the cleanest formula
+  - You want the best overall simplified model
+  - You do not need static priority as an input
+
+Use Q-NVPS when:
+
+  - You want quantum-controlled scheduling behavior
+  - You care about stability and fewer tiny priority-driven switches
+  - You want a bridge between NVPS-v2 and Round Robin style execution
+  - You plan to measure or optimize context-switch overhead
+
+================================================================================
+                         8. FINAL RANKING
+================================================================================
+
+8.1 By Raw Average Metrics
+--------------------------
+
+  1. NVPS-v2
+     Best response time and second-best WT/TAT in the family.
+
+  2. NVPS
+     Best WT/TAT, but worst response time in the family.
+
+  3. NVPS-Decay
+     Balanced fairness extension, but beaten by NVPS-v2 on all three averages.
+
+  4. Q-NVPS
+     Strong design idea, but current parameters lose to NVPS-v2 on averages.
+
+8.2 By Use-Case Fit
+-------------------
+
+  Batch efficiency        : NVPS
+  Interactive response    : NVPS-v2
+  Fairness extension      : NVPS-Decay
+  Stability / time slicing: Q-NVPS
+
+8.3 Overall Recommendation
+--------------------------
+
+For the current benchmark data:
+
+  Best research candidate overall: NVPS-v2
+
+Reason:
+
+  - It has the best response time in the NVPS family
+  - It improves over NVPS-Decay on WT, TAT, and RT
+  - It uses a simpler formula than both NVPS and NVPS-Decay
+  - It remains close to original NVPS on waiting time
+
+================================================================================
+                           9. CONCLUSION
+================================================================================
+
+The four NVPS algorithms show a clear evolution:
+
+  1. NVPS introduced multi-factor adaptive scheduling.
+  2. NVPS-Decay added explicit anti-monopoly fairness.
+  3. NVPS-v2 simplified the model to its three most important dynamic factors.
+  4. Q-NVPS added quantum-bounded stability to the simplified model.
+
+The benchmark results favor NVPS-v2 as the strongest overall research variant
+for the current workload set. Original NVPS remains the best for waiting and
+turnaround time, but NVPS-v2's response-time improvement is large enough to make
+it the most attractive balanced algorithm.
+
+Q-NVPS remains valuable as a practical direction because it introduces quantum
+control, but future evaluation should include context-switch counts before
+making a final judgment about its real-system advantage.
+
+================================================================================
+                          REFERENCES
+================================================================================
+
+  [1] Project benchmark results: report4.txt, generated April 14, 2026.
+  [2] Original NVPS report: NVPS_Research_Report.txt
+  [3] NVPS-Decay report: NVPS_Decay_Research_Report.txt
+  [4] Source implementation: custom_nvps.c
+  [5] Source implementation: custom_nvps_decay.c
+  [6] Source implementation: custom_nvps_v2.c
+  [7] Source implementation: custom_q_nvps.c
+

@@ -1,51 +1,83 @@
 ================================================================
-Report on Custom NVPS & NVPS-Decay vs Existing Algorithms
+Report on Custom NVPS, NVPS-Decay, NVPS-v2 & Q-NVPS vs Existing Algorithms
 Based on 1000 random test cases (1000 successfully parsed)
 ================================================================
 
 Average Metrics:
 Algorithm          WT      TAT       RT     CPU%      THR
 --------------------------------------------------------------
-FCFS            40.00    50.51    40.00    99.71   0.0982
-SJF             28.26    38.78    28.26    99.71   0.0982
-SRTF            26.86    37.38    24.81    99.71   0.0982
-RR              54.35    64.87     6.89    99.71   0.0982
-PRIORITY        40.51    51.02    35.55    99.71   0.0982
-NVPS            30.70    41.22    21.46    99.71   0.0982
-NVPS-DECAY      32.11    42.62    18.91    99.71   0.0982
+FCFS            39.36    49.90    39.36    99.73   0.0982
+SJF             27.80    38.34    27.80    99.73   0.0982
+SRTF            26.40    36.93    24.32    99.73   0.0982
+RR              53.41    63.95     6.81    99.73   0.0982
+PRIORITY        40.11    50.65    34.82    99.73   0.0982
+NVPS            30.11    40.65    21.07    99.73   0.0982
+NVPS-DECAY      31.49    42.03    18.59    99.73   0.0982
+NVPS-V2         31.23    41.77    15.69    99.73   0.0982
+Q-NVPS          32.06    42.60    17.45    99.73   0.0982
 
 --------------------------------------------------------------
 Win Count (how many test cases each algorithm achieved the BEST metric):
 
 Algorithm          WT      TAT       RT
 --------------------------------------------------------------
-FCFS                7        7        0
-SJF               179      179        0
-SRTF              814      814        7
-RR                  0        0      938
-PRIORITY            0        0       10
-NVPS                0        0       13
-NVPS-DECAY          0        0       32
+FCFS                8        8        0
+SJF               207      207        0
+SRTF              785      785        3
+RR                  0        0      881
+PRIORITY            0        0        7
+NVPS                0        0        6
+NVPS-DECAY          0        0       35
+NVPS-V2             0        0       68
+Q-NVPS              0        0        0
 
 --------------------------------------------------------------
 NVPS Comparison (positive = NVPS is better):
 
-NVPS vs FCFS        WT: +9.30, TAT: +9.30, RT: +18.54
-NVPS vs SJF         WT: -2.44, TAT: -2.44, RT: +6.80
-NVPS vs SRTF        WT: -3.84, TAT: -3.84, RT: +3.35
-NVPS vs RR          WT: +23.65, TAT: +23.65, RT: -14.57
-NVPS vs PRIORITY    WT: +9.81, TAT: +9.81, RT: +14.09
-NVPS vs NVPS-DECAY  WT: +1.41, TAT: +1.41, RT: -2.55
+NVPS vs FCFS        WT: +9.25, TAT: +9.25, RT: +18.29
+NVPS vs SJF         WT: -2.31, TAT: -2.31, RT: +6.73
+NVPS vs SRTF        WT: -3.71, TAT: -3.71, RT: +3.25
+NVPS vs RR          WT: +23.31, TAT: +23.31, RT: -14.26
+NVPS vs PRIORITY    WT: +10.00, TAT: +10.00, RT: +13.75
+NVPS vs NVPS-DECAY  WT: +1.39, TAT: +1.39, RT: -2.48
+NVPS vs NVPS-V2     WT: +1.12, TAT: +1.12, RT: -5.38
+NVPS vs Q-NVPS      WT: +1.95, TAT: +1.96, RT: -3.62
 
 --------------------------------------------------------------
 NVPS-Decay Comparison (positive = NVPS-Decay is better):
 
-NVPS-Decay vs FCFS        WT: +7.89, TAT: +7.89, RT: +21.09
-NVPS-Decay vs SJF         WT: -3.85, TAT: -3.85, RT: +9.35
-NVPS-Decay vs SRTF        WT: -5.24, TAT: -5.24, RT: +5.90
-NVPS-Decay vs RR          WT: +22.24, TAT: +22.24, RT: -12.02
-NVPS-Decay vs PRIORITY    WT: +8.40, TAT: +8.40, RT: +16.64
-NVPS-Decay vs NVPS        WT: -1.41, TAT: -1.41, RT: +2.55
+NVPS-Decay vs FCFS        WT: +7.87, TAT: +7.87, RT: +20.77
+NVPS-Decay vs SJF         WT: -3.69, TAT: -3.69, RT: +9.21
+NVPS-Decay vs SRTF        WT: -5.10, TAT: -5.10, RT: +5.73
+NVPS-Decay vs RR          WT: +21.92, TAT: +21.92, RT: -11.78
+NVPS-Decay vs PRIORITY    WT: +8.62, TAT: +8.62, RT: +16.23
+NVPS-Decay vs NVPS        WT: -1.39, TAT: -1.39, RT: +2.48
+NVPS-Decay vs NVPS-V2     WT: -0.27, TAT: -0.27, RT: -2.90
+NVPS-Decay vs Q-NVPS      WT: +0.57, TAT: +0.57, RT: -1.14
+
+--------------------------------------------------------------
+NVPS-v2 Comparison (positive = NVPS-v2 is better):
+
+NVPS-v2 vs FCFS        WT: +8.13, TAT: +8.13, RT: +23.67
+NVPS-v2 vs SJF         WT: -3.43, TAT: -3.43, RT: +12.11
+NVPS-v2 vs SRTF        WT: -4.83, TAT: -4.83, RT: +8.63
+NVPS-v2 vs RR          WT: +22.19, TAT: +22.19, RT: -8.88
+NVPS-v2 vs PRIORITY    WT: +8.88, TAT: +8.88, RT: +19.13
+NVPS-v2 vs NVPS        WT: -1.12, TAT: -1.12, RT: +5.38
+NVPS-v2 vs NVPS-DECAY  WT: +0.27, TAT: +0.27, RT: +2.90
+NVPS-v2 vs Q-NVPS      WT: +0.83, TAT: +0.83, RT: +1.76
+
+--------------------------------------------------------------
+Q-NVPS Comparison (positive = Q-NVPS is better):
+
+Q-NVPS vs FCFS        WT: +7.30, TAT: +7.30, RT: +21.91
+Q-NVPS vs SJF         WT: -4.26, TAT: -4.26, RT: +10.35
+Q-NVPS vs SRTF        WT: -5.67, TAT: -5.67, RT: +6.86
+Q-NVPS vs RR          WT: +21.35, TAT: +21.35, RT: -10.64
+Q-NVPS vs PRIORITY    WT: +8.05, TAT: +8.05, RT: +17.37
+Q-NVPS vs NVPS        WT: -1.95, TAT: -1.96, RT: +3.62
+Q-NVPS vs NVPS-DECAY  WT: -0.57, TAT: -0.57, RT: +1.14
+Q-NVPS vs NVPS-V2     WT: -0.83, TAT: -0.83, RT: -1.76
 
 ================================================================
 Summary:
@@ -53,7 +85,9 @@ Summary:
 - NVPS achieves better response time than SRTF.
 - NVPS outperforms FCFS, RR, and Priority in both WT and TAT.
 
-- NVPS-Decay achieves 2.55 BETTER response time than NVPS (18.91 vs 21.46).
-- NVPS-Decay trades 1.41 extra WT for improved fairness via the decay penalty.
+- NVPS-Decay achieves 2.48 BETTER response time than NVPS (18.59 vs 21.07).
+- NVPS-Decay trades 1.39 extra WT for improved fairness via the decay penalty.
 - The decay term successfully redistributes CPU time more equitably.
+- NVPS-v2 averages WT 31.23 and RT 15.69 using the simplified 3-factor model.
+- Q-NVPS averages WT 32.06 and RT 17.45 with quantum-bounded priority scheduling.
 ================================================================
